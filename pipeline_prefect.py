@@ -26,7 +26,7 @@ from prefect import flow, task
 
 # On ne cible que nos fichiers (sinon flake8/bandit scannent tout l'environnement)
 FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
-
+REPO_URL = "https://github.com/eyagobji12/mlops_project.git"
 # Options de main.py pour chaque étape (à adapter à ton code)
 MAIN_ARGS = {
     "prepare": ["--prepare"],
@@ -53,6 +53,14 @@ def run_main(step):
 
 
 # ------------------------------------------------------------------ TASKS
+@task(name="Récupérer le projet (git)")
+def fetch_project():
+    if Path(".git").exists():
+        run(["git", "pull", "origin", "main"])
+    else:
+        run(["git", "clone", REPO_URL, "."])
+
+
 @task(name="Installer les dépendances")
 def install_dependencies():
     run([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
@@ -137,8 +145,14 @@ def evaluate_flow():
     evaluate_model()
 
 
+@flow(name="fetch")
+def fetch_flow():
+    fetch_project()
+
+
 @flow(name="all")
 def all_flow():
+    fetch_project()
     code_flow()
     prepare_data()
     train_model()
@@ -153,6 +167,7 @@ FLOWS = {
     "evaluate": evaluate_flow,
     "code": code_flow,
     "install": install_flow,
+    "fetch": fetch_flow,
 }
 
 if __name__ == "__main__":
