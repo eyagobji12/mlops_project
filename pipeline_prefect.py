@@ -25,7 +25,7 @@ from pathlib import Path
 from prefect import flow, task
 
 # On ne cible que nos fichiers (sinon flake8/bandit scannent tout l'environnement)
-FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 REPO_URL = "https://github.com/eyagobji12/mlops_project.git"
 # Options de main.py pour chaque étape (à adapter à ton code)
 MAIN_ARGS = {
@@ -118,6 +118,19 @@ def evaluate_model():
     run_main("evaluate")
 
 
+API_HOST = "0.0.0.0"  # nosec B104
+API_PORT = "8000"
+
+
+@task(name="Lancer l'API FastAPI")
+def run_api():
+    """Lance l'API FastAPI (bloquant, Ctrl+C pour arrêter)."""
+    print("API disponible sur http://127.0.0.1:8000/docs")
+    cmd = [sys.executable, "-m", "uvicorn", "app:app"]
+    cmd += ["--host", API_HOST, "--port", API_PORT]
+    subprocess.run(cmd)  # nosec B603
+
+
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
 def install_flow():
@@ -150,6 +163,11 @@ def fetch_flow():
     fetch_project()
 
 
+@flow(name="api")
+def api_flow():
+    run_api()
+
+
 @flow(name="all")
 def all_flow():
     fetch_project()
@@ -168,6 +186,7 @@ FLOWS = {
     "code": code_flow,
     "install": install_flow,
     "fetch": fetch_flow,
+    "api": api_flow,
 }
 
 if __name__ == "__main__":
