@@ -31,6 +31,8 @@ DOCKER_USER = "eyagobji"
 IMAGE_NAME = "eya_gobji_das_i16_mlops"
 IMAGE_TAG = f"{DOCKER_USER}/{IMAGE_NAME}:latest"
 CONTAINER_NAME = "churn_api"
+UI_IMAGE_NAME = "eya_gobji_das_i16_ui_mlops"
+UI_IMAGE_TAG = f"{DOCKER_USER}/{UI_IMAGE_NAME}:latest"
 # Options de main.py pour chaque étape (à adapter à ton code)
 MAIN_ARGS = {
     "prepare": ["--prepare"],
@@ -163,6 +165,16 @@ def docker_run():
     )
 
 
+@task(name="docker-build-ui")
+def docker_build_ui():
+    run(["docker", "build", "-f", "Dockerfile.ui", "-t", UI_IMAGE_TAG, "."])
+
+
+@task(name="docker-push-ui")
+def docker_push_ui():
+    run(["docker", "push", UI_IMAGE_TAG])
+
+
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
 def install_flow():
@@ -215,6 +227,8 @@ def cd_flow():
     docker_build()
     docker_run()
     docker_push()
+    docker_build_ui()
+    docker_push_ui()
 
 
 FLOWS = {
