@@ -27,6 +27,10 @@ from prefect import flow, task
 # On ne cible que nos fichiers (sinon flake8/bandit scannent tout l'environnement)
 FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 REPO_URL = "https://github.com/eyagobji12/mlops_project.git"
+DOCKER_USER = "eyagobji"
+IMAGE_NAME = "eya_gobji_das_i16_mlops"
+IMAGE_TAG = f"{DOCKER_USER}/{IMAGE_NAME}:latest"
+CONTAINER_NAME = "churn_api"
 # Options de main.py pour chaque étape (à adapter à ton code)
 MAIN_ARGS = {
     "prepare": ["--prepare"],
@@ -131,6 +135,34 @@ def run_api():
     subprocess.run(cmd)  # nosec B603
 
 
+@task(name="docker-build")
+def docker_build():
+    run(["docker", "build", "-t", IMAGE_NAME, "."])
+    run(["docker", "tag", IMAGE_NAME, IMAGE_TAG])
+
+
+@task(name="docker-push")
+def docker_push():
+    run(["docker", "push", IMAGE_TAG])
+
+
+@task(name="docker-run")
+def docker_run():
+    run(["docker", "rm", "-f", CONTAINER_NAME])
+    run(
+        [
+            "docker",
+            "run",
+            "-d",
+            "-p",
+            "8000:8000",
+            "--name",
+            CONTAINER_NAME,
+            IMAGE_NAME,
+        ]
+    )
+
+
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
 def install_flow():
@@ -178,6 +210,13 @@ def all_flow():
     evaluate_model()
 
 
+@flow(name="cd", log_prints=True)
+def cd_flow():
+    docker_build()
+    docker_run()
+    docker_push()
+
+
 FLOWS = {
     "all": all_flow,
     "train": train_flow,
@@ -187,7 +226,9 @@ FLOWS = {
     "install": install_flow,
     "fetch": fetch_flow,
     "api": api_flow,
+    "cd": cd_flow,
 }
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pipeline Prefect")
